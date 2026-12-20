@@ -2074,7 +2074,11 @@ window.__ModuleLoader__.load({
   "原项目（不可用）": "Original project (unavailable)",
   "原工作区已不可用。请选择其他工作区，或选择“不指定”。": "This workspace is no longer available. Choose another workspace or select Unspecified.",
   "原项目已不可用。请选择其他项目，或选择“未归属”。": "This project is no longer available. Choose another project or select Unassigned.",
-  "原项目已不存在。草稿仍可复制，不能保存；请关闭后重新选择项目。": "The original project is no longer available. You can copy this draft, but not save it. Close and select the project again."
+  "原项目已不存在。草稿仍可复制，不能保存；请关闭后重新选择项目。": "The original project is no longer available. You can copy this draft, but not save it. Close and select the project again.",
+  "任务总览": "Task overview",
+  "侧栏显示为「任务总览」": "Show as “Task overview” in the sidebar",
+  "dsh-taskboard 执行任务": "dsh-taskboard executions",
+  "在 dsh-taskboard 查看：{0}": "Open in dsh-taskboard: {0}"
 });
     const createTranslator = function createTranslator(catalog, language = "en") {
   return function translate(source, values = []) {
@@ -2201,6 +2205,7 @@ window.__ModuleLoader__.load({
     const DEFAULT_PREFS = Object.freeze({
       version: PREFS_VERSION, surface: "side", floatEnabled: true, floatStyle: "badge", floatPosition: "right", floatOffset: 0,
       floatSummaries: ["acceptance", "attention", "running"], floatHideEmpty: false, floatSize: "normal", floatPinned: false,
+      distinguishTaskboardEntry: true,
     });
 
     /* ---------------------- v0.5：AI 模型 / 预算常量 ---------------------- */
@@ -3863,6 +3868,7 @@ window.__ModuleLoader__.load({
         floatHideEmpty: !legacy && value.floatHideEmpty === true,
         floatSize: value.floatSize === "large" ? "large" : "normal",
         floatPinned: value.floatPinned === true,
+        distinguishTaskboardEntry: value.distinguishTaskboardEntry !== false,
       };
     }
 
@@ -8922,6 +8928,56 @@ button.sk-pin-open::after{content:"";position:absolute;inset:0}
           pending ? t("保存中…") : reply?.text));
     }
 
+    /* INT-102: read-only lookup of the dsh-taskboard tasks that share a session
+       with this Super Kanban card. The other plugin's state route is same-origin
+       and owner-authenticated; any failure simply hides the link. */
+    function taskboardExecutionSessionIds(task) {
+      const ids = new Set();
+      if (typeof task?.claimedBy === "string" && task.claimedBy) ids.add(task.claimedBy);
+      for (const e of task?.executions || []) if (typeof e?.sessionId === "string" && e.sessionId) ids.add(e.sessionId);
+      for (const key of ["reuseSessionId", "autoReuseSessionId"]) {
+        const id = task?.execution?.[key];
+        if (typeof id === "string" && id) ids.add(id);
+      }
+      return ids;
+    }
+
+    function taskboardLinksForTask(task, data) {
+      const sessions = new Set([task?.primarySessionId, ...(task?.sessions || []).map((s) => s.id)].filter((id) => typeof id === "string" && id));
+      if (!sessions.size) return [];
+      return (Array.isArray(data?.tasks) ? data.tasks : [])
+        .filter((candidate) => candidate && typeof candidate.id === "string" &&
+          [...taskboardExecutionSessionIds(candidate)].some((id) => sessions.has(id)))
+        .slice(0, 4)
+        .map((candidate) => ({ id: candidate.id, title: typeof candidate.title === "string" ? candidate.title : candidate.id }));
+    }
+
+    function TaskboardLinks({ task }) {
+      const [links, setLinks] = React.useState(null);
+      const key = [task.id, task.primarySessionId || "", ...(task.sessions || []).map((s) => s.id || "")].join("|");
+      React.useEffect(() => {
+        let active = true;
+        setLinks(null);
+        void (async () => {
+          try {
+            const response = await fetch("/dsh-taskboard/state", { credentials: "same-origin" });
+            if (!response.ok) return;
+            const data = await response.json();
+            if (active) setLinks(taskboardLinksForTask(task, data));
+          } catch {
+            if (active) setLinks(null);
+          }
+        })();
+        return () => { active = false; };
+      }, [key]);
+      if (!links?.length) return null;
+      return h("div", { className: "sk-drawer-sec sk-drawer-integration" },
+        h("h3", { className: "sk-drawer-sec-title" }, t("dsh-taskboard 执行任务")),
+        ...links.map((link) => h("button", { key: link.id, type: "button", className: "sk-btn sk-integration-link",
+          onClick: () => { try { window.dispatchEvent(new CustomEvent("dsh-taskboard:focus-task", { detail: { id: link.id } })); } catch { /* event bridge unavailable */ } } },
+          t("在 dsh-taskboard 查看：{0}", [link.title]))));
+    }
+
     function TaskDrawer({ task, missingSource = false, onDraftStatus, onDiscardDraft, signal, tasks, workspaces, projects = [], onOpenTask: navigateToTask, prevTaskId, nextTaskId, initialEditing = false, initialSection = null, continueOpen = false, onContinue, ctxProps, settings, aiRoute, budgetEmpty, desktopFiles, onClose, onChanged, onAskChat, pushToast }) {
       const host = (ctxProps && ctxProps.host) || {};
       const goal = goalInfoOf(task);
@@ -9712,6 +9768,7 @@ button.sk-pin-open::after{content:"";position:absolute;inset:0}
           h(
             "div",
             { className: "sk-drawer-body" },
+            h(TaskboardLinks, { task }),
             h(
               "div",
               { className: "sk-drawer-sec sk-drawer-lead" },
@@ -11303,6 +11360,11 @@ button.sk-pin-open::after{content:"";position:absolute;inset:0}
                   h("div", { className: "label" }, h("b", null, t("会话页头默认打开方式"))),
                   h(SurfacePicker, { value: entryDraft.surface, label: t("会话页头默认打开方式"),
                     onChange: (surface) => changeEntry({ surface }) })),
+                h("div", { className: "sk-settings-row" },
+                  h("div", { className: "label" }, h("b", null, t("侧栏显示为「任务总览」"))),
+                  h("button", { type: "button", className: cx("sk-switch", entryDraft.distinguishTaskboardEntry && "on"), role: "switch",
+                    "aria-checked": entryDraft.distinguishTaskboardEntry, "aria-label": t("侧栏显示为「任务总览」"),
+                    onClick: () => changeEntry({ distinguishTaskboardEntry: !entryDraft.distinguishTaskboardEntry }) }, h("i"))),
                 h("div", { className: "sk-settings-row" },
                   h("div", { className: "label" }, h("b", null, t("悬浮入口"))),
                   h("button", { type: "button", className: cx("sk-switch", entryDraft.floatEnabled && "on"), role: "switch", "aria-checked": entryDraft.floatEnabled,
@@ -18316,6 +18378,20 @@ button.sk-pin-open::after{content:"";position:absolute;inset:0}
         },
       };
 
+      // INT-102: read-only cross-plugin link target. The dsh-taskboard client
+      // answers this event by selecting its panel and opening the task; no
+      // dsh-taskboard data is written from this direction.
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        ctx.effect(() => {
+          const onOpenTask = (event) => {
+            const id = event?.detail?.id;
+            if (typeof id === "string" && id) hostApi.openTask(id);
+          };
+          window.addEventListener("super-kanban:open-task", onOpenTask);
+          return () => window.removeEventListener("super-kanban:open-task", onOpenTask);
+        }, "super-kanban: cross-plugin task links");
+      }
+
       const baseProps = Object.freeze({
         host: hostApi,
         openSession: (sessionId) => hostApi.openSession(sessionId),
@@ -18358,7 +18434,7 @@ button.sk-pin-open::after{content:"";position:absolute;inset:0}
               name: "sidebar.panellist",
               id: PANEL_ID,
               order: 2,
-              label: () => t("任务看板"),
+              label: () => prefsStore.get().distinguishTaskboardEntry === false ? t("任务看板") : t("任务总览"),
               locale: NS,
             },
             KanbanSidebarIcon,

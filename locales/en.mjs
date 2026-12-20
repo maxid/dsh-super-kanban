@@ -2063,4 +2063,8 @@ export default Object.freeze({
   "原工作区已不可用。请选择其他工作区，或选择“不指定”。": "This workspace is no longer available. Choose another workspace or select Unspecified.",
   "原项目已不可用。请选择其他项目，或选择“未归属”。": "This project is no longer available. Choose another project or select Unassigned.",
   "原项目已不存在。草稿仍可复制，不能保存；请关闭后重新选择项目。": "The original project is no longer available. You can copy this draft, but not save it. Close and select the project again.",
+  "任务总览": "Task overview",
+  "侧栏显示为「任务总览」": "Show as “Task overview” in the sidebar",
+  "dsh-taskboard 执行任务": "dsh-taskboard executions",
+  "在 dsh-taskboard 查看：{0}": "Open in dsh-taskboard: {0}",
 });

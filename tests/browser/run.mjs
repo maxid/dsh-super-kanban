@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { verifyDeadlineShortcut } from "./deadlines.mjs";
+import { verifyTaskboardLink } from "./taskboard-link.mjs";
 import { startFixture } from "./fixture.mjs";
 import { verifyHostFirstBoardUnmount } from "./board-refresh-unload.mjs";
 import { verifyBoard, verifyFirstUse } from "./workflows.mjs";
@@ -303,6 +304,8 @@ try {
   await run({ extraTasks: 2 }, (page, _url, fixture) => verifyDrawerReceiptOwnership(page, fixture));
   console.log("Passed consistent batch acceptance and instance-owned task receipts.");
   await run({ extraTasks: 1 }, (page, _url, fixture) => verifySettingsDecisions(page, fixture));
+  await run({ extraTasks: 1, linkedContinuation: true }, (page, _url) => verifyTaskboardLink(page, _url));
+  console.log("Passed read-only Super Kanban to dsh-taskboard task link and no-match fallback.");
   for (const language of ["zh", "en"]) {
     await run({ extraTasks: 1, linkedContinuation: true }, (page, _url, fixture) => verifyOverviewChoices(page, fixture, language));
     await run({ extraTasks: 1, linkedContinuation: true }, (page, _url, fixture) => verifyDetailWorkFirst(page, fixture, language));

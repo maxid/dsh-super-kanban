@@ -649,6 +649,20 @@ function apply(ctx) {
     },
   };
 
+  // INT-102: read-only cross-plugin link target. The dsh-taskboard client
+  // answers this event by selecting its panel and opening the task; no
+  // dsh-taskboard data is written from this direction.
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    ctx.effect(() => {
+      const onOpenTask = (event) => {
+        const id = event?.detail?.id;
+        if (typeof id === "string" && id) hostApi.openTask(id);
+      };
+      window.addEventListener("super-kanban:open-task", onOpenTask);
+      return () => window.removeEventListener("super-kanban:open-task", onOpenTask);
+    }, "super-kanban: cross-plugin task links");
+  }
+
   const baseProps = Object.freeze({
     host: hostApi,
     openSession: (sessionId) => hostApi.openSession(sessionId),
@@ -691,7 +705,7 @@ function apply(ctx) {
           name: "sidebar.panellist",
           id: PANEL_ID,
           order: 2,
-          label: () => t("任务看板"),
+          label: () => prefsStore.get().distinguishTaskboardEntry === false ? t("任务看板") : t("任务总览"),
           locale: NS,
         },
         KanbanSidebarIcon,

@@ -64,7 +64,7 @@ function loadClient(services, { snapshot, view = "attention", filters, prefs, cl
     "return { apply, useBoardData, command, draftChanges, chatContext, floatingSummary, floatingReview, canAcceptTask, canAcceptReview, subscribeBoardRefresh, normalizePrefs, quickCapturePayload, " +
     "folderGlyph, folderColor, t, STATUS_META, FLOAT_TABS, displayLocale, TimelineView, shortTime, analyzeErrorToast, " +
     "markdownBlocks, renderInline, taskChatReference, ArtifactsView, artifactCatalog, artifactRowsForType, taskTools, timelineEvents, ProjectOverview, projectSnapshot, suggestedSourceScope, TaskCollection, taskCollectionRows, TaskLinks, taskPickerOptions, MaintenanceView, SettingsModal, settingsChanges, scanProgressInfo, createTaskSearch, " +
-    "describePendingInteraction, collectLiveApprovals, settleInteraction, fetchToolCallDetail, PendingInteractionCard, ApprovalModal, ApprovalStrip, TaskCard, TaskDrawer, OptionPills, IdeaPad, NewTaskModal, BoardSkeleton, ContinueTaskModal, localContinuePrompt, ProjectsView, inject:") : source;
+    "describePendingInteraction, collectLiveApprovals, settleInteraction, fetchToolCallDetail, PendingInteractionCard, ApprovalModal, ApprovalStrip, TaskCard, TaskDrawer, OptionPills, IdeaPad, NewTaskModal, BoardSkeleton, ContinueTaskModal, localContinuePrompt, ProjectsView, taskboardLinksForTask, taskboardExecutionSessionIds, inject:") : source;
   vm.runInNewContext(script, context, { filename: "client.js" });
   plugin.apply({
     get: (name) => name === "locale" ? services.locale || { getSnapshot: () => ({ active: "zh" }) } : services[name],
@@ -1641,7 +1641,7 @@ test("English follows native locale and static label tables update after a langu
   assert.equal(plugin.STATUS_META.done.label, "Done");
   assert.equal(plugin.FLOAT_TABS.acceptance, "Awaiting review");
   assert.equal(plugin.displayLocale(), "en");
-  assert.equal(registrations.get("sidebar.panellist").config.label(), "Task board");
+  assert.equal(registrations.get("sidebar.panellist").config.label(), "Task overview");
   const root = registrations.get("main").render({}).children[0];
   const view = root.type(root.props);
   assert.doesNotMatch(renderedText(view), /\p{Script=Han}/u);
@@ -1649,7 +1649,7 @@ test("English follows native locale and static label tables update after a langu
   active = "zh";
   assert.equal(plugin.STATUS_META.done.label, "已完成");
   assert.equal(plugin.FLOAT_TABS.acceptance, "待验收");
-  assert.equal(registrations.get("sidebar.panellist").config.label(), "任务看板");
+  assert.equal(registrations.get("sidebar.panellist").config.label(), "任务总览");
   assert.equal(plugin.displayLocale(), "zh-CN");
   active = "ru";
   assert.equal(plugin.STATUS_META.done.label, "Done");
@@ -2965,4 +2965,25 @@ test("the failed attention action opens the failed source, never an unrelated pr
   assert.ok(action); assert.match(action.props.className,/\bprimary\b/);
   action.props.onClick();
   assert.deepEqual(opens,[["failed-source",task]]);
+});
+
+
+test("INT-102: sidebar label preference distinguishes the two task boards", () => {
+  const { registrations: defaultRegs } = loadClient({}, { snapshot: { tasks: [] } });
+  assert.equal(defaultRegs.get("sidebar.panellist").config.label(), "任务总览");
+  const { registrations: oldLabel } = loadClient({}, { snapshot: { tasks: [] }, prefs: { version: 2, distinguishTaskboardEntry: false } });
+  assert.equal(oldLabel.get("sidebar.panellist").config.label(), "任务看板");
+});
+
+test("INT-102: read-only session matching links a Super Kanban task to dsh-taskboard candidates", () => {
+  const { plugin } = loadClient({}, { inspect: true });
+  const skTask = { id: "sk1", primarySessionId: "s1", sessions: [{ id: "s1" }, { id: "s2" }] };
+  const board = { tasks: [
+    { id: "tb1", title: "TB 1", executions: [{ sessionId: "s2" }] },
+    { id: "tb2", title: "TB 2", claimedBy: "other" },
+    { id: "tb3", title: "TB 3", execution: { reuseSessionId: "s1" } },
+  ] };
+  assert.deepEqual(Array.from(plugin.taskboardLinksForTask(skTask, board), (link) => link.id), ["tb1", "tb3"]);
+  assert.equal(plugin.taskboardLinksForTask({ ...skTask, primarySessionId: null, sessions: [] }, board).length, 0);
+  assert.equal(plugin.taskboardLinksForTask(skTask, { tasks: [] }).length, 0);
 });

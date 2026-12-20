@@ -63,6 +63,7 @@ window.__ModuleLoader__.load({
     const DEFAULT_PREFS = Object.freeze({
       version: PREFS_VERSION, surface: "side", floatEnabled: true, floatStyle: "badge", floatPosition: "right", floatOffset: 0,
       floatSummaries: ["acceptance", "attention", "running"], floatHideEmpty: false, floatSize: "normal", floatPinned: false,
+      distinguishTaskboardEntry: true,
     });
 
     /* ---------------------- v0.5：AI 模型 / 预算常量 ---------------------- */
@@ -746,6 +747,7 @@ window.__ModuleLoader__.load({
         floatHideEmpty: !legacy && value.floatHideEmpty === true,
         floatSize: value.floatSize === "large" ? "large" : "normal",
         floatPinned: value.floatPinned === true,
+        distinguishTaskboardEntry: value.distinguishTaskboardEntry !== false,
       };
     }
 

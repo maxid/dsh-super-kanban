@@ -134,6 +134,56 @@ function FieldProtection({ task, panelRef, protection }) {
       pending ? t("保存中…") : reply?.text));
 }
 
+/* INT-102: read-only lookup of the dsh-taskboard tasks that share a session
+   with this Super Kanban card. The other plugin's state route is same-origin
+   and owner-authenticated; any failure simply hides the link. */
+function taskboardExecutionSessionIds(task) {
+  const ids = new Set();
+  if (typeof task?.claimedBy === "string" && task.claimedBy) ids.add(task.claimedBy);
+  for (const e of task?.executions || []) if (typeof e?.sessionId === "string" && e.sessionId) ids.add(e.sessionId);
+  for (const key of ["reuseSessionId", "autoReuseSessionId"]) {
+    const id = task?.execution?.[key];
+    if (typeof id === "string" && id) ids.add(id);
+  }
+  return ids;
+}
+
+function taskboardLinksForTask(task, data) {
+  const sessions = new Set([task?.primarySessionId, ...(task?.sessions || []).map((s) => s.id)].filter((id) => typeof id === "string" && id));
+  if (!sessions.size) return [];
+  return (Array.isArray(data?.tasks) ? data.tasks : [])
+    .filter((candidate) => candidate && typeof candidate.id === "string" &&
+      [...taskboardExecutionSessionIds(candidate)].some((id) => sessions.has(id)))
+    .slice(0, 4)
+    .map((candidate) => ({ id: candidate.id, title: typeof candidate.title === "string" ? candidate.title : candidate.id }));
+}
+
+function TaskboardLinks({ task }) {
+  const [links, setLinks] = React.useState(null);
+  const key = [task.id, task.primarySessionId || "", ...(task.sessions || []).map((s) => s.id || "")].join("|");
+  React.useEffect(() => {
+    let active = true;
+    setLinks(null);
+    void (async () => {
+      try {
+        const response = await fetch("/dsh-taskboard/state", { credentials: "same-origin" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (active) setLinks(taskboardLinksForTask(task, data));
+      } catch {
+        if (active) setLinks(null);
+      }
+    })();
+    return () => { active = false; };
+  }, [key]);
+  if (!links?.length) return null;
+  return h("div", { className: "sk-drawer-sec sk-drawer-integration" },
+    h("h3", { className: "sk-drawer-sec-title" }, t("dsh-taskboard 执行任务")),
+    ...links.map((link) => h("button", { key: link.id, type: "button", className: "sk-btn sk-integration-link",
+      onClick: () => { try { window.dispatchEvent(new CustomEvent("dsh-taskboard:focus-task", { detail: { id: link.id } })); } catch { /* event bridge unavailable */ } } },
+      t("在 dsh-taskboard 查看：{0}", [link.title]))));
+}
+
 function TaskDrawer({ task, missingSource = false, onDraftStatus, onDiscardDraft, signal, tasks, workspaces, projects = [], onOpenTask: navigateToTask, prevTaskId, nextTaskId, initialEditing = false, initialSection = null, continueOpen = false, onContinue, ctxProps, settings, aiRoute, budgetEmpty, desktopFiles, onClose, onChanged, onAskChat, pushToast }) {
   const host = (ctxProps && ctxProps.host) || {};
   const goal = goalInfoOf(task);
@@ -924,6 +974,7 @@ function TaskDrawer({ task, missingSource = false, onDraftStatus, onDiscardDraft
       h(
         "div",
         { className: "sk-drawer-body" },
+        h(TaskboardLinks, { task }),
         h(
           "div",
           { className: "sk-drawer-sec sk-drawer-lead" },
