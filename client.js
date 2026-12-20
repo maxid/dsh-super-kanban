@@ -1177,6 +1177,8 @@ window.__ModuleLoader__.load({
   "使用 DSH 配置的模型（含第三方）分析会话摘要；关闭后仅用本地规则推断": "Analyze session summaries using DSH-configured models, including third-party providers. Turn off to use local rules only.",
   "切换模型": "Change model",
   "自动扫描": "Automatic scans",
+  "跳过 dsh-taskboard 执行会话": "Skip dsh-taskboard execution sessions",
+  "由 dsh-taskboard 派发的执行会话不再自动建卡；已有卡片保留。": "Sessions dispatched by dsh-taskboard no longer create automatic cards here; existing cards are kept.",
   "按间隔增量扫描有变化的会话": "Periodically scan changed sessions incrementally",
   "扫描间隔": "Scan interval",
   "会话轮次结束时可提前更新，定时扫描补齐遗漏": "Session turn endings may trigger earlier updates; periodic scans catch missed changes",
@@ -10955,6 +10957,7 @@ button.sk-pin-open::after{content:"";position:absolute;inset:0}
         return {
           aiEnabled: settings.aiEnabled === true,
           autoScan: settings.autoScan !== false,
+          excludeTaskboardExecutions: settings.excludeTaskboardExecutions !== false,
           scanIntervalSeconds: settings.scanIntervalSeconds || 120,
           initialDays: settings.initialDays || DEFAULT_INITIAL_DAYS,
           // 新字段一律用 ?? 初始化（禁止 || 回退，否则 0 / "auto" 会被误判）。
@@ -11095,7 +11098,8 @@ button.sk-pin-open::after{content:"";position:absolute;inset:0}
       const conflicts = Object.keys(changes.patch).filter(key => originalSettings.current[key] !== liveSettings[key]);
       const fieldLabels = { initialDays: t("活跃周期"), scanIntervalSeconds: t("扫描间隔"),
         dailyAiCallLimit: t("每日 AI 调用上限"), maxAiCallsPerScan: t("单次扫描 AI 调用上限"),
-        aiBudgetMode: t("AI 预算模式"), autoScan: t("自动扫描"), aiEnabled: t("AI 联网研判") };
+        aiBudgetMode: t("AI 预算模式"), autoScan: t("自动扫描"), aiEnabled: t("AI 联网研判"),
+        excludeTaskboardExecutions: t("跳过 dsh-taskboard 执行会话") };
       const reviewHost = async () => {
         if (pendingRead.current) return;
         pendingRead.current = true; setReading(true);
@@ -11211,6 +11215,11 @@ button.sk-pin-open::after{content:"";position:absolute;inset:0}
               h("div", { className: "sk-setting-line" }, h("b", null, t("自动扫描")),
                 h("button", { type: "button", className: cx("sk-switch", draft.autoScan && "on"), role: "switch",
                   "aria-label": t("自动扫描"), "aria-checked": draft.autoScan, onClick: () => set({ autoScan: !draft.autoScan }) }, h("i"))),
+              h("div", { className: "sk-setting-line" }, h("b", null, t("跳过 dsh-taskboard 执行会话")),
+                h("button", { type: "button", className: cx("sk-switch", draft.excludeTaskboardExecutions && "on"), role: "switch",
+                  "aria-label": t("跳过 dsh-taskboard 执行会话"), "aria-checked": draft.excludeTaskboardExecutions,
+                  onClick: () => set({ excludeTaskboardExecutions: !draft.excludeTaskboardExecutions }) }, h("i"))),
+              h("p", { className: "sk-settings-hint" }, t("由 dsh-taskboard 派发的执行会话不再自动建卡；已有卡片保留。")),
               draft.autoScan ? settingsChoice(t("扫描间隔"), draft.scanIntervalSeconds,
                 [...new Set([60, 120, 300, 600, draft.scanIntervalSeconds])].sort((a, b) => a - b)
                   .map(seconds => ({ value: seconds, label: seconds % 60 ? t("{0} 秒", [seconds]) : t("{0} 分钟", [seconds / 60]) })),

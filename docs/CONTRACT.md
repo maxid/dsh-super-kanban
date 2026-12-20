@@ -241,6 +241,7 @@ type Priority = "P0" | "P1" | "P2" | "P3";
     "initialDays": 7,                        // 近期视图与增量扫描的滚动活跃周期，1–365 天（新装默认 7 天）
     "maxTasksPerSession": 3,                // 单会话单次扫描最多产出的自动卡数
     "excludeWorkspaces": [],
+    "excludeTaskboardExecutions": true,     // INT-101：dsh-taskboard 的执行会话（executions[].sessionId / claimedBy 等）不再自动建 SK 卡；已有卡片保留；可关闭恢复旧行为
     "lastScanAt": "ISO|null",
     "maxAiCallsPerScan": 40,                // 默认 40，钳 5–150；仅 aiBudgetMode="fixed" 生效
     "dailyAiCallLimit": 150                 // 每日预算单位上限（10–500，用户本地日历日滚动）；不是硬成本上限

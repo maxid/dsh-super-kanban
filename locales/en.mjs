@@ -1165,6 +1165,8 @@ export default Object.freeze({
   "使用 DSH 配置的模型（含第三方）分析会话摘要；关闭后仅用本地规则推断": "Analyze session summaries using DSH-configured models, including third-party providers. Turn off to use local rules only.",
   "切换模型": "Change model",
   "自动扫描": "Automatic scans",
+  "跳过 dsh-taskboard 执行会话": "Skip dsh-taskboard execution sessions",
+  "由 dsh-taskboard 派发的执行会话不再自动建卡；已有卡片保留。": "Sessions dispatched by dsh-taskboard no longer create automatic cards here; existing cards are kept.",
   "按间隔增量扫描有变化的会话": "Periodically scan changed sessions incrementally",
   "扫描间隔": "Scan interval",
   "会话轮次结束时可提前更新，定时扫描补齐遗漏": "Session turn endings may trigger earlier updates; periodic scans catch missed changes",

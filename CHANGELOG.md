@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- 与其他任务看板共存（过渡，INT-101）：扫描前只读读取同 DSH home 的 dsh-taskboard 账本（schemaVersion 1）。`executions[].sessionId`、`claimedBy`、会话复用字段所指向的 DSH 会话默认不再自动建 Super Kanban 卡片（已有卡片保留）。账本缺失、损坏或版本未知时只告警、不阻断扫描；设置 `excludeTaskboardExecutions: false` 可恢复旧行为。统一账本（M2）落地后由统一任务核心接管这一去重职责。
+
+English. While both plugins coexist (transitional, INT-101), scans read the sibling dsh-taskboard ledger (schemaVersion 1, read-only) and skip automatic cards for its execution sessions (`executions[].sessionId`, `claimedBy` and session-reuse fields). Existing cards are kept. A missing, corrupt or unknown-version ledger warns and fails open; `excludeTaskboardExecutions: false` restores the old behaviour. The unified ledger (M2) will own this deduplication.
+
 ## [0.12.8] - 2026-12-20
 
 - 增加 DSH 0.3.0-rc.3 与 0.3.0-rc.4 支持，宿主范围精确列出这两个预发布版。在 macOS 桌面包 0.3.0-rc.4 的隔离 Web profile 中验证插件加载、侧栏入口、读取看板、扫描真实会话日志、新建任务和打开详情。

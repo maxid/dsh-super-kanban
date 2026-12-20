@@ -145,6 +145,7 @@ export const REQUIRED_SERVER_FILES = [
   "server/session-goal.mjs",
   "server/session-reads.mjs",
   "server/session-exclusions.mjs",
+  "server/taskboard-executions.mjs",
   "server/session-task-read.mjs",
   "server/backup-file.mjs",
   "server/analyzer-rules.mjs",

@@ -39,6 +39,7 @@ import messages from "../locales/en.mjs";
 import { createTranslator, currentLanguage, t, runWithLanguage } from "./i18n.mjs";
 import { localeFromRequest, localeFromSnapshot, profileNameFromContext, readStoredLocale } from "./locale.mjs";
 import { createTextProjection } from "./text-projection.mjs";
+import { readTaskboardExecutionSessions, taskboardExclusionWarning } from "./taskboard-executions.mjs";
 
 const scanTranslators = {
   zh: createTranslator(messages, "zh"),
@@ -291,6 +292,8 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs, loca
   let scanHasConclusion = false;
   let scanCancel = false;
   let scanAbort = null;
+  // De-duplicate the optional dsh-taskboard ledger warning across scans.
+  let lastTaskboardLedgerWarning = null;
   /**
    * Single in-process AI mutex. `task.analyze` / `task.polishPrompt` and scans
    * share ONE analyzer instance (budget, transport, retries), so overlapping them
@@ -1908,9 +1911,30 @@ export function createKanbanService({ ctx, aiScanMaxMs, aiCatalogTimeoutMs, loca
       throw new Error(t("会话目录暂不可读，请检查 DSH 数据目录后重试"));
     }
     requestIndex.publish(indexTicket, discovery);
+    // INT-101: optional, read-only dsh-taskboard bridge. Sessions that
+    // dsh-taskboard uses for agent execution must not produce a second auto
+    // card here. Missing/broken/unknown-version ledgers fail open: the scan
+    // runs as before and the reason is warned (once per state change).
+    const taskboardExclusions = state.settings.excludeTaskboardExecutions === false
+      ? { status: "disabled", sessionIds: new Set() }
+      : readTaskboardExecutionSessions(dshHome);
+    const taskboardExcludedSessionIds = taskboardExclusions.sessionIds instanceof Set ? taskboardExclusions.sessionIds : new Set();
+    if (taskboardExclusions.status === "ok") {
+      lastTaskboardLedgerWarning = null;
+    } else if (state.settings.excludeTaskboardExecutions !== false) {
+      const warning = taskboardExclusionWarning(taskboardExclusions);
+      if (warning && warning !== lastTaskboardLedgerWarning) {
+        lastTaskboardLedgerWarning = warning;
+        logWarn(`[super-kanban] ${warning}`);
+      }
+    }
+    if (targets && taskboardExcludedSessionIds.size > 0) {
+      for (const id of [...targets]) if (taskboardExcludedSessionIds.has(id)) targets.delete(id);
+    }
     const excluded = new Set(state.settings.excludeWorkspaces);
     const discoverySessions = discovery.sessions.filter((entry) =>
-      (!targets || targets.has(entry.id)) && (!workspaceId || entry.workspaceId === workspaceId) && !excluded.has(entry.workspaceId));
+      (!targets || targets.has(entry.id)) && (!workspaceId || entry.workspaceId === workspaceId) && !excluded.has(entry.workspaceId) &&
+      !taskboardExcludedSessionIds.has(entry.id));
     if (targets) for (const id of targets) {
       if (!discoverySessions.some((entry) => entry.id === id)) recordScanFailure({ id, title: metaForSessionId(id)?.title }, "read", "unreadable");
     }

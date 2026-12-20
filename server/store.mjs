@@ -154,6 +154,12 @@ export const DEFAULT_SETTINGS = {
   initialDays: 7,
   maxTasksPerSession: 3,
   excludeWorkspaces: [],
+  /**
+   * INT-101: do not auto-create Super Kanban cards for DSH sessions that the
+   * optional dsh-taskboard plugin is using for its own agent executions.
+   * Existing cards are kept. Disable to restore the pre-integration behaviour.
+   */
+  excludeTaskboardExecutions: true,
   lastScanAt: null,
   // v2 AI budget
   maxAiCallsPerScan: 40,
@@ -697,6 +703,9 @@ export function normalizeSettingsPatch(patch) {
   const hasNumber = (value) => (typeof value === "number" || (typeof value === "string" && value.trim())) &&
     Number.isFinite(Number(value));
   if (typeof patch.autoScan === "boolean") result.autoScan = patch.autoScan;
+  if (typeof patch.excludeTaskboardExecutions === "boolean") {
+    result.excludeTaskboardExecutions = patch.excludeTaskboardExecutions;
+  }
   if (hasNumber(patch.scanIntervalSeconds)) {
     result.scanIntervalSeconds = Math.min(3600, Math.max(30, Math.round(Number(patch.scanIntervalSeconds))));
   }
